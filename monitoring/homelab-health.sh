@@ -136,7 +136,8 @@ check_docker() {
   done
 
   # End-to-end probe: haproxy stats page should answer.
-  if command -v curl >/dev/null 2>&1; then
+  # Blank HAPROXY_STATS_URL in the conf skips the probe (no haproxy deployed).
+  if [ -n "$HAPROXY_STATS_URL" ] && command -v curl >/dev/null 2>&1; then
     local code
     code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$HAPROXY_STATS_URL" 2>/dev/null)
     if [ "$code" = "200" ]; then

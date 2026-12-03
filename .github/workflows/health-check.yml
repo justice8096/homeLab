@@ -18,7 +18,9 @@ jobs:
       - name: Run homelab-health.sh
         run: |
           HEALTH="${HOMELAB_DIR:-$GITHUB_WORKSPACE}/monitoring/homelab-health.sh"
-          NO_COLOR=1 "$HEALTH"; rc=$?
+          # '|| rc=$?' keeps the step's -e shell from exiting before the
+          # warnings-are-success handling below.
+          rc=0; NO_COLOR=1 "$HEALTH" || rc=$?
           if [ "$rc" = "1" ]; then
             echo "::warning::health check finished with warnings"
             exit 0
