@@ -14,6 +14,7 @@ COMPOSE_DIR=""
 EXPECTED_CONTAINERS="haproxy mongo n8n elasticSearch obsidian calibre webdav"
 
 # haproxy stats endpoint used for an end-to-end HTTP liveness probe.
+# Leave blank to skip the probe (e.g. no haproxy deployed).
 HAPROXY_STATS_URL="http://localhost:8404/"
 
 # ---------------------------------------------------------------------------
