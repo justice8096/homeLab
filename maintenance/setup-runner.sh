@@ -48,12 +48,21 @@ esac
 
 # --- 1. download the runner ------------------------------------------------
 say "Fetching latest actions/runner release"
-VER=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest \
-      | grep -m1 '"tag_name"' | sed -E 's/.*"v([^"]+)".*/\1/')
+# Fetch into a variable first: piping curl straight into grep -m1 makes grep
+# close the pipe early, which curl reports as "Failure writing output to
+# destination" and set -o pipefail turns into a hard stop.
+RELEASE_JSON=$(curl -fsSL https://api.github.com/repos/actions/runner/releases/latest) \
+  || die "could not reach api.github.com for the latest runner release"
+VER=$(printf '%s\n' "$RELEASE_JSON" | sed -nE 's/.*"tag_name": *"v([^"]+)".*/\1/p' | head -1)
 [ -n "$VER" ] || die "could not determine latest runner version"
 TARBALL="actions-runner-linux-${ARCH}-${VER}.tar.gz"
 
 mkdir -p "$RUNNER_DIR" && cd "$RUNNER_DIR"
+# A leftover runner from another OS/arch (e.g. an osx-arm64 download) also has
+# a config.sh and would be mistaken for an installed Linux runner.
+if [ -f "./config.sh" ] && [ ! -e "./bin/libcoreclr.so" ]; then
+  die "existing files in $RUNNER_DIR are not a Linux runner build — remove them (rm -rf $RUNNER_DIR) and re-run"
+fi
 if [ ! -f "./config.sh" ]; then
   say "Downloading $TARBALL"
   curl -fsSL -o "$TARBALL" "https://github.com/actions/runner/releases/download/v${VER}/${TARBALL}"
