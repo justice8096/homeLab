@@ -86,6 +86,18 @@ Both scripts are plain bash and can be run directly on Rogue too:
 ./maintenance/update-macmini.sh --os-updates
 ```
 
+## Claude dispatch (push-triggered runs)
+
+Claude's sessions can push to the repo but cannot call the workflow-dispatch
+API, so `.github/workflows/claude-dispatch.yml` triggers on pushes to the
+dedicated **`claude/dispatch`** branch instead. Claude resets that branch from
+master, sets the task in `maintenance/dispatch-request`
+(`task=health-check|update-rogue|update-macmini|all`,
+`mac-os-updates=yes|no`), commits and pushes — the workflow then runs that
+task on the Rogue runner, ending with a health check. Humans should keep
+using the **Maintenance** workflow's Run-workflow button. Deleting the
+`claude/dispatch` branch (or the workflow file) disables the mechanism.
+
 ## Security notes
 
 - The runner executes workflow code from this repository — keep the repo

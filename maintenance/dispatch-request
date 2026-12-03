@@ -1,0 +1,5 @@
+# Read by .github/workflows/claude-dispatch.yml on pushes to claude/dispatch.
+# task: health-check | update-rogue | update-macmini | all
+# mac-os-updates: yes | no  (install macOS software updates; restart stays manual)
+task=health-check
+mac-os-updates=no

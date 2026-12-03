@@ -1,0 +1,60 @@
+# Claude dispatch — runs maintenance when the claude/dispatch branch is pushed.
+#
+# Claude can't call the workflow-dispatch API from its sessions, but it can
+# push. It resets the claude/dispatch branch from master, sets the task in
+# maintenance/dispatch-request, and pushes; this workflow reads that file and
+# runs the matching maintenance on the self-hosted runner. Humans should use
+# the "Maintenance" workflow's Run-workflow button instead.
+name: Claude dispatch
+
+run-name: "Claude dispatch: ${{ github.event.head_commit.message }}"
+
+on:
+  push:
+    branches: [claude/dispatch]
+
+concurrency:
+  group: claude-dispatch
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: [self-hosted, rogue]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read request
+        id: req
+        run: |
+          REQ=maintenance/dispatch-request
+          TASK=$(sed -n 's/^task=//p' "$REQ" 2>/dev/null | head -1)
+          case "$TASK" in
+            health-check|update-rogue|update-macmini|all) ;;
+            *) echo "::error::unknown task '$TASK' in $REQ"; exit 1;;
+          esac
+          OS=$(sed -n 's/^mac-os-updates=//p' "$REQ" 2>/dev/null | head -1)
+          FLAG=""
+          [ "$OS" = "yes" ] && FLAG="--os-updates"
+          echo "task=$TASK"   >> "$GITHUB_OUTPUT"
+          echo "macflag=$FLAG" >> "$GITHUB_OUTPUT"
+          echo "Requested task: $TASK ${FLAG:+(with $FLAG)}"
+
+      - name: Update Rogue (apt + containers)
+        if: steps.req.outputs.task == 'update-rogue' || steps.req.outputs.task == 'all'
+        run: NO_COLOR=1 ./maintenance/update-rogue.sh
+
+      - name: Update Mac Mini (over SSH)
+        if: steps.req.outputs.task == 'update-macmini' || steps.req.outputs.task == 'all'
+        run: NO_COLOR=1 ./maintenance/update-macmini.sh ${{ steps.req.outputs.macflag }}
+
+      - name: Health check
+        if: always() && steps.req.outcome == 'success'
+        run: |
+          HEALTH="${HOMELAB_DIR:-$GITHUB_WORKSPACE}/monitoring/homelab-health.sh"
+          NO_COLOR=1 "$HEALTH"; rc=$?
+          if [ "$rc" = "1" ]; then
+            echo "::warning::health check finished with warnings"
+            exit 0
+          fi
+          exit "$rc"
