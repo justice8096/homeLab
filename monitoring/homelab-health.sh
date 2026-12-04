@@ -177,7 +177,13 @@ check_rogue_cpu() {
       [ -f "$z/temp" ] || continue
       type=$(cat "$z/type" 2>/dev/null)
       mC=$(cat "$z/temp" 2>/dev/null)
-      val=$(awk "BEGIN{printf \"%.1f\", $mC/1000}")
+      # Some zones (e.g. iwlwifi with the radio idle) fail the read and
+      # return nothing; skip them instead of handing awk an empty number.
+      if ! [[ "$mC" =~ ^-?[0-9]+$ ]]; then
+        status_line INFO "$(printf '%-20s no reading' "$type")"
+        continue
+      fi
+      val=$(awk -v m="$mC" 'BEGIN{printf "%.1f", m/1000}')
       st=$(temp_status "$val" "$CPU_WARN" "$CPU_CRIT")
       status_line "$st" "$(printf '%-20s %s°C' "$type" "$val")"
       publish_temp "rogue_cpu_$type" "$ROGUE_NAME $type" "rogue" "$ROGUE_NAME" "$val"
