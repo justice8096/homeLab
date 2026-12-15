@@ -20,7 +20,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 # Defaults (overridable via homelab-health.conf)
 # --------------------------------------------------------------------------
 COMPOSE_DIR=""
-EXPECTED_CONTAINERS="haproxy mongo n8n elasticSearch obsidian calibre webdav"
+EXPECTED_CONTAINERS="haproxy n8n obsidian calibre webdav"
 HAPROXY_STATS_URL="http://localhost:8404/"
 ROGUE_NAME="Rogue"
 MACMINI_SSH=""

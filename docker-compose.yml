@@ -1,6 +1,10 @@
 services:
     haproxy:
-        build: ${SERVICE_ROOT:-/mnt/sdc4}/docker/haproxy
+        # Build from the repo's own haproxy/ folder. Docker Compose 5 builds
+        # through buildx bake, which refuses a build folder outside the
+        # project (e.g. /mnt/sdc4/...) unless fs.read is granted.
+        build: ./haproxy
+        container_name: haproxy
         working_dir: ${SERVICE_ROOT:-/mnt/sdc4}/docker/haproxy
         networks:
             - backbone
@@ -14,14 +18,12 @@ services:
             - '80:80'
             - '8404:8404'
         depends_on:
-            - mongo
             - n8n
-            - elasticSearch
             - obsidian
+            - calibre
+            - webdav
         links:
-            - mongo
             - n8n
-            - elasticSearch
             - obsidian
             - calibre
             - webdav
@@ -101,6 +103,7 @@ services:
             - backbone
     webdav:
         image: bytemark/webdav
+        container_name: webdav
         restart: always
         expose:
             - 80
