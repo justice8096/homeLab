@@ -46,7 +46,7 @@ Prefer to do it by hand? The manual steps are below.
 
 | Section | Source | Notes |
 |---------|--------|-------|
-| Docker components | `docker inspect` | State, healthcheck status and restart count for every container in the compose file (`haproxy mongo n8n elasticSearch obsidian calibre webdav`), plus an HTTP probe of the haproxy stats page |
+| Docker components | `docker inspect` | State, healthcheck status and restart count for every deployed container (`haproxy n8n obsidian calibre webdav`; set `EXPECTED_CONTAINERS` to change), plus an HTTP probe of the haproxy stats page |
 | Rogue CPU/system temps | `lm-sensors`, falls back to `/sys/class/thermal` | Grades every reading against `CPU_WARN`/`CPU_CRIT` |
 | Rogue drive temps | `smartctl` (SMART attr 194 / NVMe), falls back to `hddtemp` | Enumerates physical disks via `lsblk` |
 | Mac Mini CPU temp | `istats` → `osx-cpu-temp` → `powermetrics` | Collected over SSH |

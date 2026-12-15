@@ -10,8 +10,9 @@
 COMPOSE_DIR=""
 
 # Container names expected to be running. Space-separated.
-# Defaults to the services defined in docker-compose.yml.
-EXPECTED_CONTAINERS="haproxy mongo n8n elasticSearch obsidian calibre webdav"
+# Defaults to the services update-rogue.sh deploys (mongo and elasticSearch
+# are defined in docker-compose.yml but not deployed).
+EXPECTED_CONTAINERS="haproxy n8n obsidian calibre webdav"
 
 # haproxy stats endpoint used for an end-to-end HTTP liveness probe.
 # Leave blank to skip the probe (e.g. no haproxy deployed).

@@ -79,15 +79,31 @@ if [ "$DO_DOCKER" = "1" ]; then
         || warn "could not fast-forward $HOMELAB_DIR (local changes or diverged branch) — deploying as-is"
     fi
     cd "$HOMELAB_DIR" || fail "cannot cd to $HOMELAB_DIR"
-    "${COMPOSE[@]}" pull --quiet       || warn "compose pull reported errors (built-only services are expected to skip)"
-    "${COMPOSE[@]}" build --pull       || fail "compose build failed"
-    "${COMPOSE[@]}" up -d --remove-orphans || fail "compose up failed"
+
+    # Manage only the services the health check expects (EXPECTED_CONTAINERS in
+    # monitoring/homelab-health.conf); default to the five deployed services
+    # (mongo and elasticSearch stay in the compose file but are not deployed).
+    SERVICES=""
+    CONF="$HOMELAB_DIR/monitoring/homelab-health.conf"
+    [ -f "$CONF" ] && SERVICES="$(. "$CONF" >/dev/null 2>&1; printf '%s' "${EXPECTED_CONTAINERS:-}")"
+    [ -n "$SERVICES" ] || SERVICES="haproxy n8n obsidian calibre webdav"
+    say "Managing services: $SERVICES"
+
+    # haproxy builds from the repo's ./haproxy folder: Compose 5 always builds
+    # through buildx bake (COMPOSE_BAKE is no longer read), and bake refuses a
+    # build context outside the project without extra privileges.
+
+    # SERVICES is intentionally word-split below.
+    # shellcheck disable=SC2086
+    "${COMPOSE[@]}" pull --quiet $SERVICES || warn "compose pull reported errors (built-only services are expected to skip)"
+    "${COMPOSE[@]}" build --pull $SERVICES || fail "compose build failed"
+    "${COMPOSE[@]}" up -d $SERVICES        || fail "compose up failed"
     docker image prune -f >/dev/null   || warn "image prune failed"
 
     say "Container status after update"
     sleep 10
     BAD=0
-    for c in haproxy mongo n8n elasticSearch obsidian calibre webdav; do
+    for c in $SERVICES; do
       state=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo "missing")
       # compose v1 names the built haproxy service differently; look it up loosely
       if [ "$state" = "missing" ]; then
