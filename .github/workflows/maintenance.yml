@@ -24,7 +24,7 @@ jobs:
     runs-on: [self-hosted, rogue]
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run update-rogue.sh
         run: NO_COLOR=1 ./maintenance/update-rogue.sh
 
@@ -34,7 +34,7 @@ jobs:
     runs-on: [self-hosted, rogue]
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run update-macmini.sh
         run: NO_COLOR=1 ./maintenance/update-macmini.sh ${{ inputs.mac_os_updates && '--os-updates' || '' }}
 
@@ -45,7 +45,7 @@ jobs:
     runs-on: [self-hosted, rogue]
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Run homelab-health.sh
         run: |
           # Prefer the live clone (it holds homelab-health.conf with the
