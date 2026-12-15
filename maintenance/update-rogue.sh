@@ -14,11 +14,6 @@
 # HOMELAB_DIR selects the live compose clone to update and redeploy
 # (defaults to the repo this script lives in).
 #
-# ROGUE_SERVICES lists the compose services to pull, build, start and check
-# (default: n8n calibre haproxy obsidian webdav). Services in
-# docker-compose.yml that are not listed, such as mongo and elasticSearch,
-# are left alone.
-#
 # Exit status: 0 = success, 1 = completed with warnings, 2 = a step failed.
 #
 set -uo pipefail
@@ -26,14 +21,13 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 HOMELAB_DIR="${HOMELAB_DIR:-$REPO_ROOT}"
-read -r -a SERVICES <<< "${ROGUE_SERVICES:-n8n calibre haproxy obsidian webdav}"
 
 DO_APT=1 DO_DOCKER=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-apt)    DO_APT=0; shift;;
     --no-docker) DO_DOCKER=0; shift;;
-    -h|--help)   sed -n '3,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0;;
+    -h|--help)   sed -n '3,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0;;
     *) echo "unknown option: $1" >&2; exit 2;;
   esac
 done
@@ -85,17 +79,31 @@ if [ "$DO_DOCKER" = "1" ]; then
         || warn "could not fast-forward $HOMELAB_DIR (local changes or diverged branch) — deploying as-is"
     fi
     cd "$HOMELAB_DIR" || fail "cannot cd to $HOMELAB_DIR"
-    say "Services: ${SERVICES[*]}"
-    "${COMPOSE[@]}" pull --quiet "${SERVICES[@]}" \
-      || warn "compose pull reported errors (built-only services are expected to skip)"
-    "${COMPOSE[@]}" build --pull "${SERVICES[@]}" || fail "compose build failed"
-    "${COMPOSE[@]}" up -d --remove-orphans "${SERVICES[@]}" || fail "compose up failed"
+
+    # Manage only the services the health check expects (EXPECTED_CONTAINERS in
+    # monitoring/homelab-health.conf); default to the five deployed services
+    # (mongo and elasticSearch stay in the compose file but are not deployed).
+    SERVICES=""
+    CONF="$HOMELAB_DIR/monitoring/homelab-health.conf"
+    [ -f "$CONF" ] && SERVICES="$(. "$CONF" >/dev/null 2>&1; printf '%s' "${EXPECTED_CONTAINERS:-}")"
+    [ -n "$SERVICES" ] || SERVICES="haproxy n8n obsidian calibre webdav"
+    say "Managing services: $SERVICES"
+
+    # haproxy builds from the repo's ./haproxy folder: Compose 5 always builds
+    # through buildx bake (COMPOSE_BAKE is no longer read), and bake refuses a
+    # build context outside the project without extra privileges.
+
+    # SERVICES is intentionally word-split below.
+    # shellcheck disable=SC2086
+    "${COMPOSE[@]}" pull --quiet $SERVICES || warn "compose pull reported errors (built-only services are expected to skip)"
+    "${COMPOSE[@]}" build --pull $SERVICES || fail "compose build failed"
+    "${COMPOSE[@]}" up -d $SERVICES        || fail "compose up failed"
     docker image prune -f >/dev/null   || warn "image prune failed"
 
     say "Container status after update"
     sleep 10
     BAD=0
-    for c in "${SERVICES[@]}"; do
+    for c in $SERVICES; do
       state=$(docker inspect -f '{{.State.Status}}' "$c" 2>/dev/null || echo "missing")
       # compose v1 names the built haproxy service differently; look it up loosely
       if [ "$state" = "missing" ]; then
