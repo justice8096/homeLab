@@ -81,16 +81,17 @@ if [ "$DO_DOCKER" = "1" ]; then
     cd "$HOMELAB_DIR" || fail "cannot cd to $HOMELAB_DIR"
 
     # Manage only the services the health check expects (EXPECTED_CONTAINERS in
-    # monitoring/homelab-health.conf); default to every service in the file.
+    # monitoring/homelab-health.conf); default to the five deployed services
+    # (mongo and elasticSearch stay in the compose file but are not deployed).
     SERVICES=""
     CONF="$HOMELAB_DIR/monitoring/homelab-health.conf"
     [ -f "$CONF" ] && SERVICES="$(. "$CONF" >/dev/null 2>&1; printf '%s' "${EXPECTED_CONTAINERS:-}")"
-    [ -n "$SERVICES" ] || SERVICES="haproxy mongo n8n elasticSearch obsidian calibre webdav"
+    [ -n "$SERVICES" ] || SERVICES="haproxy n8n obsidian calibre webdav"
     say "Managing services: $SERVICES"
 
-    # Legacy builder: buildx bake refuses build contexts outside the project
-    # directory (e.g. \${SERVICE_ROOT}/docker/haproxy) without extra privileges.
-    export COMPOSE_BAKE=false
+    # haproxy builds from the repo's ./haproxy folder: Compose 5 always builds
+    # through buildx bake (COMPOSE_BAKE is no longer read), and bake refuses a
+    # build context outside the project without extra privileges.
 
     # SERVICES is intentionally word-split below.
     # shellcheck disable=SC2086
