@@ -97,6 +97,31 @@ if [ "$DO_DOCKER" = "1" ]; then
     # shellcheck disable=SC2086
     "${COMPOSE[@]}" pull --quiet $SERVICES || warn "compose pull reported errors (built-only services are expected to skip)"
     "${COMPOSE[@]}" build --pull $SERVICES || fail "compose build failed"
+
+    # A container that already uses one of these names but was started outside
+    # this compose project (another folder's compose, or plain docker run)
+    # blocks "compose up" with a name conflict. Stop it and rename it out of
+    # the way instead of deleting it, so its data and settings stay available
+    # for a rollback ("docker rename <name>-pre-compose-<stamp> <name>").
+    PROJECT=$("${COMPOSE[@]}" config 2>/dev/null | sed -n 's/^name: *//p' | head -1)
+    if [ -z "$PROJECT" ]; then
+      warn "could not read the compose project name; not checking for old containers"
+    else
+      STAMP=$(date +%Y%m%d-%H%M%S)
+      for c in $SERVICES; do
+        docker inspect "$c" >/dev/null 2>&1 || continue
+        owner=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' "$c" 2>/dev/null)
+        [ "$owner" = "$PROJECT" ] && continue
+        say "Moving aside $c: started outside compose project '$PROJECT' (owner: ${owner:-none})"
+        docker inspect -f '    mounts: {{range .Mounts}}{{.Source}} -> {{.Destination}}; {{end}}' "$c" 2>/dev/null || true
+        if docker stop "$c" >/dev/null && docker rename "$c" "$c-pre-compose-$STAMP"; then
+          say "    kept as $c-pre-compose-$STAMP (stopped)"
+        else
+          fail "could not move aside the old $c container"
+        fi
+      done
+    fi
+
     "${COMPOSE[@]}" up -d $SERVICES        || fail "compose up failed"
     docker image prune -f >/dev/null   || warn "image prune failed"
 
