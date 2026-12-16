@@ -74,7 +74,7 @@ From the [Actions tab](https://github.com/justice8096/homeLab/actions):
 
 | Workflow | What it does |
 |----------|--------------|
-| **Maintenance** → target `rogue` | `apt-get update/upgrade/autoremove` (reports, never performs, a needed reboot), `git pull` of the live clone, `docker compose pull/build/up -d` for the services in `EXPECTED_CONTAINERS` from `monitoring/homelab-health.conf` (default `haproxy n8n obsidian calibre webdav`), image prune, container status |
+| **Maintenance** → target `rogue` | `apt-get update/upgrade/autoremove` (reports, never performs, a needed reboot), `git pull` of the live clone, `docker compose pull/build/up -d` for the services in `EXPECTED_CONTAINERS` from `monitoring/homelab-health.conf` (default `haproxy n8n obsidian calibre webdav`); a same-named container started outside this compose project is stopped and renamed `<name>-pre-compose-<timestamp>` first, never deleted; image prune, container status |
 | **Maintenance** → target `macmini` | `brew update/upgrade/cleanup`, lists macOS updates (installs them only with the `mac_os_updates` checkbox) |
 | **Maintenance** → target `all` | Both of the above, then a full health check |
 | **Health check** | `monitoring/homelab-health.sh` — also runs on a 6-hour schedule once merged to the default branch |
